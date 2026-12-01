@@ -15,6 +15,7 @@ Item {
 
     width: 380
     implicitHeight: col.implicitHeight
+    property bool resourceSaving: false
 
     readonly property string cachePath: `${Paths.cache}/weather.json`
     property string tempNow: "--°"
@@ -72,10 +73,15 @@ Item {
         }
     }
 
+    onResourceSavingChanged: {
+        if (root.resourceSaving)
+            fetchWeather.running = false;
+    }
+
     Timer {
         interval: 1800000 // 30 min
         repeat: true
-        running: true
+        running: !root.resourceSaving
         triggeredOnStart: true
         onTriggered: {
             if (!fetchWeather.running) fetchWeather.running = true;

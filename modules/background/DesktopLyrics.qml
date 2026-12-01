@@ -12,12 +12,16 @@ Item {
 
     width: 235
     implicitHeight: col.implicitHeight
+    property bool resourceSaving: false
 
     // Contournement du signal C++ : lyricsChanged() est émis AVANT m_hasLyrics = true,
     // donc un binding direct sur Lyrics.hasLyrics reste bloqué à false.
     property bool lyricsReady: Lyrics.hasLyrics || Lyrics.lyrics.length > 0
 
     function syncLyrics(): void {
+        if (root.resourceSaving)
+            return;
+
         const p = Players.active;
         const key = p ? `${p.trackTitle ?? ""}|${p.trackArtist ?? ""}` : "";
         const trackChanged = !root.hasSyncedTrack || key !== root.lastTrackKey;
@@ -69,10 +73,16 @@ Item {
     property double lastLyricsRequestAt: 0
     property bool hasSyncedTrack: false
 
+    onResourceSavingChanged: {
+        if (root.resourceSaving)
+            return;
+        root.syncLyrics();
+    }
+
     Timer {
         interval: 350
         repeat: true
-        running: true
+        running: !root.resourceSaving
         triggeredOnStart: true
         onTriggered: {
             const p = Players.active;

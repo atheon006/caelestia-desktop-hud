@@ -17,6 +17,8 @@ Item {
     // Config loaded from shell.json
     property bool clockEnabled: true
     property bool depthEffectEnabled: true
+    property bool resourceSaving: false
+    property bool resourceModeReady: false
     property string depthMode: "auto"     // "auto", "random", "fixed"
     property string clockStyle: "ios"     // "ios", "cyberpunk", "minimal", "kanji", "neon"
     property string clockSize: "standard" // "mini", "compact", "standard", "large", "huge"
@@ -117,7 +119,7 @@ Item {
     }
 
     Component.onCompleted: {
-        if (root.wallpaperPath) {
+        if (root.wallpaperPath && root.resourceModeReady && !root.resourceSaving) {
             checkCutoutProc.running = true;
         }
     }
@@ -127,7 +129,7 @@ Item {
         root.cutoutExists = false;
         root.analysisExists = false;
         root.analysisData = null;
-        if (root.wallpaperPath && root.clockEnabled && root.depthEffectEnabled) {
+        if (root.wallpaperPath && root.clockEnabled && root.depthEffectEnabled && !root.resourceSaving) {
             checkCutoutProc.running = true;
         } else {
             root.updatePosition();
@@ -135,17 +137,34 @@ Item {
     }
 
     onClockEnabledChanged: {
-        if (root.clockEnabled && root.depthEffectEnabled && root.wallpaperPath) {
+        if (root.clockEnabled && root.depthEffectEnabled && root.wallpaperPath && !root.resourceSaving) {
             checkCutoutProc.running = true;
         }
         root.updatePosition();
     }
 
     onDepthEffectEnabledChanged: {
-        if (root.clockEnabled && root.depthEffectEnabled && root.wallpaperPath) {
+        if (root.clockEnabled && root.depthEffectEnabled && root.wallpaperPath && !root.resourceSaving) {
             checkCutoutProc.running = true;
         }
         root.updatePosition();
+    }
+
+    onResourceSavingChanged: {
+        if (root.resourceSaving) {
+            checkCutoutProc.running = false;
+            checkAnalysisProc.running = false;
+            mkdirProc.running = false;
+            rembgProc.running = false;
+        } else if (root.wallpaperPath && root.clockEnabled && root.depthEffectEnabled) {
+            checkCutoutProc.running = true;
+        }
+        root.updatePosition();
+    }
+
+    onResourceModeReadyChanged: {
+        if (root.resourceModeReady && !root.resourceSaving && root.wallpaperPath && root.clockEnabled && root.depthEffectEnabled)
+            checkCutoutProc.running = true;
     }
 
     onDepthModeChanged: root.updatePosition()
@@ -154,7 +173,7 @@ Item {
     onAiModelChanged: {
         root.cutoutExists = false;
         root.analysisExists = false;
-        if (root.wallpaperPath) checkCutoutProc.running = true;
+        if (root.wallpaperPath && !root.resourceSaving) checkCutoutProc.running = true;
     }
 
     // Step 1: Check if cutout PNG exists
@@ -192,7 +211,10 @@ Item {
         id: mkdirProc
 
         command: ["mkdir", "-p", `${Paths.cache}/cutouts`]
-        onExited: rembgProc.running = true
+        onExited: {
+            if (!root.resourceSaving)
+                rembgProc.running = true;
+        }
     }
 
     // Step 2: Run rembg if not cached (supports custom model from config)
@@ -492,7 +514,7 @@ Item {
     Image {
         id: cutoutImage
 
-        visible: root.clockEnabled && root.depthEffectEnabled && root.cutoutReady
+        visible: !root.resourceSaving && root.clockEnabled && root.depthEffectEnabled && root.cutoutReady
         anchors.fill: parent
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

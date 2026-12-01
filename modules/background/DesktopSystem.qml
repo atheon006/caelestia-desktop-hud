@@ -13,6 +13,7 @@ Item {
 
     width: 430
     implicitHeight: col.implicitHeight
+    property bool resourceSaving: false
 
     property real cpuPct: 0
     property real ramPct: 0
@@ -43,10 +44,15 @@ Item {
         }
     }
 
+    onResourceSavingChanged: {
+        if (root.resourceSaving)
+            metricsProc.running = false;
+    }
+
     Timer {
         interval: 2000
         repeat: true
-        running: true
+        running: !root.resourceSaving
         triggeredOnStart: true
         onTriggered: {
             if (!metricsProc.running) metricsProc.running = true;

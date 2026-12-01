@@ -15,6 +15,7 @@ Item {
 
     width: 560
     implicitHeight: col.implicitHeight
+    property bool resourceSaving: false
 
     readonly property string cacheJsonPath: `${Paths.cache}/github_activity.json`
     property var ghData: null
@@ -67,10 +68,15 @@ Item {
         }
     }
 
+    onResourceSavingChanged: {
+        if (root.resourceSaving)
+            fetchProc.running = false;
+    }
+
     Timer {
         interval: 900000 // 15 min
         repeat: true
-        running: true
+        running: !root.resourceSaving
         triggeredOnStart: true
         onTriggered: {
             if (!fetchProc.running) fetchProc.running = true;

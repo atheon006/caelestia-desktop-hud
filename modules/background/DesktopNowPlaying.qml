@@ -14,6 +14,7 @@ Item {
 
     width: 380
     implicitHeight: col.implicitHeight
+    property bool resourceSaving: false
 
     property bool showLyrics: true
 
@@ -47,7 +48,7 @@ Item {
     }
 
     Timer {
-        running: root.isPlaying
+        running: root.isPlaying && !root.resourceSaving
         interval: 500
         repeat: true
         triggeredOnStart: true
@@ -224,8 +225,8 @@ Item {
                 Layout.preferredWidth: 74
                 Layout.preferredHeight: 58
                 Layout.alignment: Qt.AlignBottom
-                visible: root.isPlaying
-                playing: root.isPlaying
+                visible: root.isPlaying && !root.resourceSaving
+                playing: root.isPlaying && !root.resourceSaving
                 speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment
                 source: Paths.absolutePath(Config.paths.mediaGif)
                 asynchronous: true

@@ -42,6 +42,16 @@ class FakeSource:
         return False
 
 
+class FakeProcess:
+    pid = 12345
+
+    def wait(self, timeout=None):
+        return 0
+
+    def poll(self):
+        return 0
+
+
 class DepthRemoveTests(unittest.TestCase):
     def test_downscales_large_input_and_writes_cutout(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -84,24 +94,49 @@ class DepthRemoveTests(unittest.TestCase):
             analysis_path = temp / "cutout.json"
             input_path.touch()
             calls = []
+            worker_calls = []
 
             def run(command, **kwargs):
                 calls.append(command)
                 Path(command[-1]).touch()
                 return types.SimpleNamespace(returncode=0)
 
-            with patch.object(depth_remove.subprocess, "run", side_effect=run):
+            def popen(command, **kwargs):
+                worker_calls.append((command, kwargs))
+                Path(command[-1]).touch()
+                return FakeProcess()
+
+            with (
+                patch.object(depth_remove.subprocess, "run", side_effect=run),
+                patch.object(depth_remove.subprocess, "Popen", side_effect=popen),
+                patch.object(depth_remove.signal, "signal", return_value=depth_remove.signal.SIG_DFL),
+            ):
                 depth_remove.process_wallpaper(
                     "test-model", str(input_path), str(output_path), str(analysis_path)
                 )
 
-            self.assertEqual(
-                [Path(call[1]) for call in calls],
-                [SCRIPT, SCRIPT.with_name("depth_analyse.py")],
-            )
-            self.assertEqual(calls[0][2], "--worker")
+            self.assertEqual(Path(worker_calls[0][0][1]), SCRIPT)
+            self.assertEqual(worker_calls[0][0][2], "--worker")
+            self.assertTrue(worker_calls[0][1]["start_new_session"])
+            self.assertEqual(Path(calls[0][1]), SCRIPT.with_name("depth_analyse.py"))
             self.assertTrue(output_path.is_file())
             self.assertTrue(analysis_path.is_file())
+
+    def test_worker_termination_signals_its_process_group(self):
+        with (
+            patch.object(depth_remove.os, "killpg") as killpg,
+            patch.object(FakeProcess, "wait", return_value=0) as wait,
+        ):
+            depth_remove.terminate_worker(FakeProcess())
+
+        self.assertEqual(
+            [call.args for call in killpg.call_args_list],
+            [
+                (FakeProcess.pid, depth_remove.signal.SIGTERM),
+                (FakeProcess.pid, depth_remove.signal.SIGKILL),
+            ],
+        )
+        wait.assert_called_once_with(timeout=depth_remove.WORKER_SHUTDOWN_TIMEOUT)
 
     def test_cached_outputs_skip_model_loading_and_analysis(self):
         with tempfile.TemporaryDirectory() as temp_dir:

@@ -2,12 +2,14 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Caelestia.Config
 import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.services
+import qs.utils
 
 Variants {
     model: Screens.screens.filter(s => GlobalConfig.forScreen(s.name).background.enabled)
@@ -16,6 +18,8 @@ Variants {
         id: win
 
         required property ShellScreen modelData
+        property bool resourceSaving: false
+        property bool resourceModeReady: false
 
         screen: modelData
         name: "background"
@@ -35,6 +39,23 @@ Variants {
             component: win
         }
 
+        FileView {
+            id: resourceSavingFile
+
+            path: `${Paths.home}/.local/state/caelestia/resource-saving`
+            watchChanges: true
+            printErrors: false
+            onFileChanged: reload()
+            onLoaded: {
+                win.resourceSaving = text().trim() === "true";
+                win.resourceModeReady = true;
+            }
+            onLoadFailed: {
+                win.resourceSaving = false;
+                win.resourceModeReady = true;
+            }
+        }
+
         Item {
             id: behindClock
 
@@ -51,10 +72,15 @@ Variants {
                 sourceComponent: Wallpaper {}
             }
 
-            Visualiser {
+            Loader {
                 anchors.fill: parent
-                screen: win.modelData
-                wallpaper: wallpaper
+                active: win.resourceModeReady && !win.resourceSaving
+                asynchronous: true
+
+                sourceComponent: Visualiser {
+                    screen: win.modelData
+                    wallpaper: wallpaper
+                }
             }
 
             // Dégradé contraste gauche (520px)
@@ -90,17 +116,22 @@ Variants {
             anchors.fill: parent
             screen: win.screen
             wallpaperPath: Wallpapers.current
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
+            resourceModeReady: win.resourceModeReady
         }
 
         // Colonne gauche (x=110)
         DesktopWeather {
             x: 110
             y: 70
+            visible: win.resourceModeReady && !win.resourceSaving
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
         }
 
         DesktopTodo {
             x: 110
             y: 330
+            visible: win.resourceModeReady && !win.resourceSaving
         }
 
         DesktopLyrics {
@@ -108,7 +139,8 @@ Variants {
             x: 110
             anchors.bottom: nowPlaying.top
             anchors.bottomMargin: 12
-            visible: desktopLyrics.lyricsReady && nowPlaying.showLyrics
+            visible: win.resourceModeReady && !win.resourceSaving && desktopLyrics.lyricsReady && nowPlaying.showLyrics
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
         }
 
         AnimatedImage {
@@ -129,7 +161,7 @@ Variants {
             height: 108
             anchors.right: nowPlaying.right
             y: nowPlaying.y + nowPlaying.headerDividerY - height
-            visible: nowPlaying.hasPlayer && nowPlaying.trackTitle !== "Aucune lecture"
+            visible: win.resourceModeReady && !win.resourceSaving && nowPlaying.hasPlayer && nowPlaying.trackTitle !== "Aucune lecture"
             playing: visible && nowPlaying.isPlaying
             asynchronous: true
             source: mascots[mascotIdx]
@@ -153,6 +185,8 @@ Variants {
             id: nowPlaying
             x: 110
             y: 860
+            visible: win.resourceModeReady && !win.resourceSaving
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
         }
 
         // Colonne droite (bord droit à 50px)
@@ -160,12 +194,15 @@ Variants {
             anchors.right: parent.right
             anchors.rightMargin: 50
             y: 70
+            visible: win.resourceModeReady && !win.resourceSaving
         }
 
         DesktopSystem {
             anchors.right: parent.right
             anchors.rightMargin: 50
             y: 330
+            visible: win.resourceModeReady && !win.resourceSaving
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
         }
 
         Loader {
@@ -279,6 +316,8 @@ Variants {
             anchors.right: parent.right
             anchors.rightMargin: 50
             y: 640
+            visible: win.resourceModeReady && !win.resourceSaving
+            resourceSaving: !win.resourceModeReady || win.resourceSaving
         }
     }
 }

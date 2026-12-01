@@ -2,6 +2,7 @@
 """Generate a cutout and its placement analysis in a serialized worker process."""
 import fcntl
 import os
+import signal
 import subprocess
 import sys
 
@@ -9,6 +10,48 @@ from PIL import Image
 
 MAX_IMAGE_SIDE = 2048
 LOCK_PATH = "/tmp/caelestia-rembg.lock"
+WORKER_SHUTDOWN_TIMEOUT = 5
+
+
+def terminate_worker(worker: subprocess.Popen) -> None:
+    try:
+        os.killpg(worker.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        worker.wait()
+        return
+
+    try:
+        worker.wait(timeout=WORKER_SHUTDOWN_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        pass
+
+    try:
+        os.killpg(worker.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+    if worker.poll() is None:
+        worker.wait()
+
+
+def run_worker(command: list[str], timeout: int) -> None:
+    worker = subprocess.Popen(command, start_new_session=True)
+
+    def handle_termination(signum, _frame):
+        terminate_worker(worker)
+        raise SystemExit(128 + signum)
+
+    previous_handler = signal.signal(signal.SIGTERM, handle_termination)
+    try:
+        try:
+            return_code = worker.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            terminate_worker(worker)
+            raise
+        if return_code:
+            raise subprocess.CalledProcessError(return_code, command)
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
 
 
 def process_image(model: str, input_path: str, output_path: str) -> None:
@@ -42,10 +85,9 @@ def process_image(model: str, input_path: str, output_path: str) -> None:
 
 def process_wallpaper(model: str, input_path: str, output_path: str, analysis_path: str) -> None:
     if not os.path.isfile(output_path):
-        subprocess.run(
+        run_worker(
             [sys.executable, os.path.abspath(__file__), "--worker", model, input_path, output_path],
             timeout=300,
-            check=True,
         )
 
     if not os.path.isfile(analysis_path):

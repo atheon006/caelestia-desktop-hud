@@ -8,6 +8,7 @@ VENV_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/caelestia-rembg"
 REMBG_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/rembg"
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 BACKUP_RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/caelestia-desktop-hud-backup"
+RESOURCE_SAVER_STATE="$HOME/.local/state/caelestia/resource-saving"
 
 INSTALL_DEPTH=1
 AI_MODEL="birefnet-general"
@@ -69,7 +70,7 @@ fi
 TS="$(date +%Y%m%d-%H%M%S)"
 BACKUP_DIR="$QS_DIR/.backup-desktop-hud-$TS"
 info "Backing up existing files to $BACKUP_DIR..."
-mkdir -p "$BACKUP_DIR/modules/background" "$BACKUP_DIR/scripts" "$(dirname "$BACKUP_RECORD")"
+mkdir -p "$BACKUP_DIR/modules/background" "$BACKUP_DIR/modules/bar/components" "$BACKUP_DIR/scripts" "$BACKUP_DIR/systemd" "$(dirname "$BACKUP_RECORD")"
 
 for f in "$REPO_DIR"/modules/background/*.qml; do
     base="$(basename "$f")"
@@ -83,16 +84,25 @@ for f in "$REPO_DIR"/scripts/*.py; do
         cp -a "$QS_DIR/scripts/$base" "$BACKUP_DIR/scripts/$base"
     fi
 done
+[[ -f "$QS_DIR/modules/bar/Bar.qml" ]] && cp -a "$QS_DIR/modules/bar/Bar.qml" "$BACKUP_DIR/modules/bar/Bar.qml"
+[[ -f "$QS_DIR/modules/bar/components/ResourceSaverButton.qml" ]] && cp -a "$QS_DIR/modules/bar/components/ResourceSaverButton.qml" "$BACKUP_DIR/modules/bar/components/ResourceSaverButton.qml"
+[[ -f "$SYSTEMD_USER_DIR/caelestia-depth-preload.service" ]] && cp -a "$SYSTEMD_USER_DIR/caelestia-depth-preload.service" "$BACKUP_DIR/systemd/caelestia-depth-preload.service"
 [[ -f "$CAELESTIA_CFG_DIR/shell.json" ]] && cp -a "$CAELESTIA_CFG_DIR/shell.json" "$BACKUP_DIR/caelestia-shell.json"
 [[ -f "$QS_DIR/shell.json" ]] && cp -a "$QS_DIR/shell.json" "$BACKUP_DIR/qs-shell.json"
 echo "$BACKUP_DIR" > "$BACKUP_RECORD"
 ok "Backup saved"
 
 info "Installing QML modules, Python scripts, and mascot assets..."
-mkdir -p "$QS_DIR/modules/background" "$QS_DIR/scripts" "$QS_DIR/assets"
+mkdir -p "$QS_DIR/modules/background" "$QS_DIR/modules/bar/components" "$QS_DIR/scripts" "$QS_DIR/assets"
 cp -f "$REPO_DIR"/modules/background/*.qml "$QS_DIR/modules/background/"
+cp -f "$REPO_DIR/modules/bar/components/ResourceSaverButton.qml" "$QS_DIR/modules/bar/components/"
 cp -f "$REPO_DIR"/scripts/*.py "$QS_DIR/scripts/"
 chmod +x "$QS_DIR"/scripts/*.py
+python3 "$REPO_DIR/tools/patch_resource_toggle.py" "$QS_DIR/modules/bar/Bar.qml"
+if [[ ! -f "$RESOURCE_SAVER_STATE" ]]; then
+    mkdir -p "$(dirname "$RESOURCE_SAVER_STATE")"
+    printf 'false\n' > "$RESOURCE_SAVER_STATE"
+fi
 cp -f "$REPO_DIR"/assets/shigurepls.webp "$REPO_DIR"/assets/konatapls.gif "$QS_DIR/assets/"
 ok "Overlay files installed into $QS_DIR"
 
@@ -168,8 +178,13 @@ if (( INSTALL_DEPTH == 1 )); then
     cp -f "$REPO_DIR/systemd/caelestia-depth-preload.service" "$SYSTEMD_USER_DIR/caelestia-depth-preload.service"
     if command -v systemctl >/dev/null 2>&1; then
         systemctl --user daemon-reload
-        systemctl --user enable --now caelestia-depth-preload.service
-        ok "Service caelestia-depth-preload.service enabled & started"
+        if [[ -f "$RESOURCE_SAVER_STATE" ]] && [[ "$(<"$RESOURCE_SAVER_STATE")" == "true" ]]; then
+            systemctl --user disable --now caelestia-depth-preload.service
+            ok "Service left disabled because resource-saving mode is active"
+        else
+            systemctl --user enable --now caelestia-depth-preload.service
+            ok "Service caelestia-depth-preload.service enabled & started"
+        fi
     else
         warn "systemctl not found — start $QS_DIR/scripts/depth_preload.py manually."
     fi
