@@ -1,15 +1,18 @@
 [Unit]
 Description=Caelestia Depth Clock - On-demand cutout generator on wallpaper change
 After=graphical-session.target
+StartLimitIntervalSec=5min
+StartLimitBurst=2
 
 [Service]
 Type=simple
 ExecStart=%h/.local/share/caelestia-rembg/bin/python3 %h/.config/quickshell/caelestia/scripts/depth_preload.py
-Restart=always
-RestartSec=2
+Restart=on-failure
+RestartSec=10
 CPUQuota=60%
-MemoryHigh=3500M
-MemoryMax=5G
+MemoryHigh=2500M
+MemoryMax=3G
+OOMPolicy=stop
 Environment=HOME=%h
 Environment=XDG_DATA_HOME=%h/.local/share
 Environment=REMBG_HOME=%h/.local/share/rembg
