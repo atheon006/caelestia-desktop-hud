@@ -13,7 +13,7 @@ Borderless, Material You–synced desktop widgets, an iOS-style AI depth-effect 
   - Layers the wallpaper subject in front of the desktop clock using `rembg` (`birefnet-general` by default, or `u2net` / `isnet-anime` / `bria-rmbg`).
   - Smart placement algorithm (`depth_analyse.py`) positions the clock cleanly around the subject (`auto`, `random`, or `fixed`), with 5 clock styles (`ios`, `cyberpunk`, `minimal`, `kanji`, `neon`) and 5 sizes (`mini`, `compact`, `standard`, `large`, `huge`).
   - On-demand `systemd --user` preload service (`CPUQuota=60%`, `MemoryMax=3G`) — processes wallpaper changes only, bounds cutout generation to 2048 px per side, and limits retries after repeated failures.
-  - A dock button toggles resource-saving mode, pausing the HUD widgets and visualiser and stopping the preload service until re-enabled.
+  - A resource-saving button in the dock's date/clock controls pauses the HUD widgets and visualiser and stops the preload service until re-enabled.
 - **Left Column Widgets (`x=110`, `width=380`)**
   - **Weather (`DesktopWeather.qml`)**: Current temp, feels-like, humidity & 4-day forecast via `wttr.in` (IP-based, 30-min refresh + offline cache) + Caelestia's session animated mascot (`kurukuru.gif`).
   - **Todo (`DesktopTodo.qml`)**: Plain-text checklist backed by `~/.config/desktop-todo.txt` (`x ` prefix marks completed items).

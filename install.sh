@@ -86,6 +86,7 @@ for f in "$REPO_DIR"/scripts/*.py; do
 done
 [[ -f "$QS_DIR/modules/bar/Bar.qml" ]] && cp -a "$QS_DIR/modules/bar/Bar.qml" "$BACKUP_DIR/modules/bar/Bar.qml"
 [[ -f "$QS_DIR/modules/bar/components/ResourceSaverButton.qml" ]] && cp -a "$QS_DIR/modules/bar/components/ResourceSaverButton.qml" "$BACKUP_DIR/modules/bar/components/ResourceSaverButton.qml"
+[[ -f "$QS_DIR/modules/bar/components/Clock.qml" ]] && cp -a "$QS_DIR/modules/bar/components/Clock.qml" "$BACKUP_DIR/modules/bar/components/Clock.qml"
 [[ -f "$SYSTEMD_USER_DIR/caelestia-depth-preload.service" ]] && cp -a "$SYSTEMD_USER_DIR/caelestia-depth-preload.service" "$BACKUP_DIR/systemd/caelestia-depth-preload.service"
 [[ -f "$CAELESTIA_CFG_DIR/shell.json" ]] && cp -a "$CAELESTIA_CFG_DIR/shell.json" "$BACKUP_DIR/caelestia-shell.json"
 [[ -f "$QS_DIR/shell.json" ]] && cp -a "$QS_DIR/shell.json" "$BACKUP_DIR/qs-shell.json"
@@ -98,7 +99,7 @@ cp -f "$REPO_DIR"/modules/background/*.qml "$QS_DIR/modules/background/"
 cp -f "$REPO_DIR/modules/bar/components/ResourceSaverButton.qml" "$QS_DIR/modules/bar/components/"
 cp -f "$REPO_DIR"/scripts/*.py "$QS_DIR/scripts/"
 chmod +x "$QS_DIR"/scripts/*.py
-python3 "$REPO_DIR/tools/patch_resource_toggle.py" "$QS_DIR/modules/bar/Bar.qml"
+python3 "$REPO_DIR/tools/patch_resource_toggle.py" "$QS_DIR/modules/bar/Bar.qml" "$QS_DIR/modules/bar/components/Clock.qml"
 if [[ ! -f "$RESOURCE_SAVER_STATE" ]]; then
     mkdir -p "$(dirname "$RESOURCE_SAVER_STATE")"
     printf 'false\n' > "$RESOURCE_SAVER_STATE"

@@ -11,12 +11,13 @@ import qs.utils
 Item {
     id: root
 
-    implicitWidth: icon.implicitHeight + Tokens.padding.small
-    implicitHeight: icon.implicitHeight
+    implicitWidth: icon.implicitWidth + Tokens.padding.extraSmall
+    implicitHeight: icon.implicitHeight + Tokens.padding.extraSmall
 
     property bool resourceSaving: false
     property bool busy: false
     property bool modeLoaded: false
+    property color inactiveColour: Colours.palette.m3onSurfaceVariant
 
     FileView {
         id: modeFile
@@ -69,7 +70,7 @@ Item {
 
         anchors.centerIn: parent
         text: root.busy ? "pending" : root.resourceSaving ? "eco" : "memory"
-        color: root.resourceSaving ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
+        color: root.resourceSaving ? Colours.palette.m3primary : root.inactiveColour
         fontStyle: Tokens.font.icon.small
         fill: root.resourceSaving ? 1 : 0
     }

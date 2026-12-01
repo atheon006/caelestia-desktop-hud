@@ -90,26 +90,38 @@ class ResourceModeTests(unittest.TestCase):
 
 
 class DockPatchTests(unittest.TestCase):
-    def test_adds_button_idempotently(self):
+    def test_moves_button_into_clock_group_idempotently(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             bar = Path(temp_dir) / "Bar.qml"
-            bar.write_text("ColumnLayout {\n" + patch_resource_toggle.MARKER + "\n}\n")
+            clock = Path(temp_dir) / "Clock.qml"
+            bar.write_text(
+                "ColumnLayout {\n"
+                + patch_resource_toggle.OLD_BAR_BUTTON
+                + "    component EntryWrapper: Item {}\n}\n"
+            )
+            clock.write_text("ColumnLayout {\n" + patch_resource_toggle.CLOCK_MARKER + "\n}\n")
 
-            self.assertTrue(patch_resource_toggle.patch_bar(bar))
-            self.assertFalse(patch_resource_toggle.patch_bar(bar))
-            content = bar.read_text()
-            self.assertEqual(content.count("ResourceSaverButton {"), 1)
-            self.assertLess(content.index("ResourceSaverButton {"), content.index("component EntryWrapper"))
+            self.assertTrue(patch_resource_toggle.patch_layout(bar, clock))
+            self.assertFalse(patch_resource_toggle.patch_layout(bar, clock))
+            self.assertNotIn("ResourceSaverButton {", bar.read_text())
+            self.assertEqual(clock.read_text().count("ResourceSaverButton {"), 1)
+            self.assertLess(clock.read_text().index("ResourceSaverButton {"), clock.read_text().index("Lecture"))
 
-    def test_fails_without_modifying_unknown_bar_layout(self):
+    def test_fails_without_modifying_unknown_clock_layout(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             bar = Path(temp_dir) / "Bar.qml"
-            bar.write_text("ColumnLayout {}\n")
+            clock = Path(temp_dir) / "Clock.qml"
+            bar.write_text("ColumnLayout {\n" + patch_resource_toggle.OLD_BAR_BUTTON + "}\n")
+            clock.write_text("ColumnLayout {}\n")
 
             with self.assertRaises(ValueError):
-                patch_resource_toggle.patch_bar(bar)
+                patch_resource_toggle.patch_layout(bar, clock)
 
-            self.assertEqual(bar.read_text(), "ColumnLayout {}\n")
+            self.assertEqual(
+                bar.read_text(),
+                "ColumnLayout {\n" + patch_resource_toggle.OLD_BAR_BUTTON + "}\n",
+            )
+            self.assertEqual(clock.read_text(), "ColumnLayout {}\n")
 
 
 if __name__ == "__main__":
