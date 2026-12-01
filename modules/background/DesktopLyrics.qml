@@ -19,10 +19,25 @@ Item {
 
     function syncLyrics(): void {
         const p = Players.active;
-        if (p)
+        const key = p ? `${p.trackTitle ?? ""}|${p.trackArtist ?? ""}` : "";
+        const trackChanged = !root.hasSyncedTrack || key !== root.lastTrackKey;
+        if (trackChanged) {
+            root.lastTrackKey = key;
+            root.hasSyncedTrack = true;
+            root.lastLyricsRequestAt = 0;
+        }
+
+        if (!p) {
+            if (trackChanged)
+                Lyrics.clearTrack();
+        } else if (trackChanged || (
+            !Lyrics.hasLyrics
+            && !Lyrics.loading
+            && Date.now() - root.lastLyricsRequestAt >= 30000
+        )) {
+            root.lastLyricsRequestAt = Date.now();
             Lyrics.setTrack(p.trackArtist, p.trackTitle, p.trackAlbum, p.length);
-        else
-            Lyrics.clearTrack();
+        }
         root.lyricsReady = Lyrics.hasLyrics || Lyrics.lyrics.length > 0;
     }
 
@@ -51,6 +66,9 @@ Item {
 
     property int activeIdx: 0
     property string lastTrackKey: ""
+    property double lastLyricsRequestAt: 0
+    property bool hasSyncedTrack: false
+
     Timer {
         interval: 350
         repeat: true
@@ -59,10 +77,10 @@ Item {
         onTriggered: {
             const p = Players.active;
             const key = p ? `${p.trackTitle ?? ""}|${p.trackArtist ?? ""}` : "";
-            if (key !== root.lastTrackKey || (!Lyrics.hasLyrics && !Lyrics.loading && p)) {
-                root.lastTrackKey = key;
+            const retryDue = p && !Lyrics.hasLyrics && !Lyrics.loading
+                && Date.now() - root.lastLyricsRequestAt >= 30000;
+            if (key !== root.lastTrackKey || retryDue)
                 root.syncLyrics();
-            }
             root.lyricsReady = Lyrics.hasLyrics || Lyrics.lyrics.length > 0;
             root.activeIdx = Lyrics.indexForTime(p?.position ?? 0);
         }

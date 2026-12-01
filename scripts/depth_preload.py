@@ -12,14 +12,13 @@ import glob
 import json
 import hashlib
 import subprocess
-from PIL import Image
 
 WALLPAPER_PATH_FILE = os.path.expanduser("~/.local/state/caelestia/wallpaper/path.txt")
 SHELL_CONFIG_FILE   = os.path.expanduser("~/.config/caelestia/shell.json")
 LEGACY_CONFIG_FILE  = os.path.expanduser("~/.config/quickshell/caelestia/shell.json")
 WALLPAPERS_DIR      = os.path.expanduser("~/Images/Wallpapers")
 CACHE_DIR           = os.path.expanduser("~/.cache/caelestia/cutouts")
-ANALYSE_SCRIPT      = os.path.join(os.path.dirname(os.path.abspath(__file__)), "depth_analyse.py")
+REMOVE_SCRIPT       = os.path.join(os.path.dirname(os.path.abspath(__file__)), "depth_remove.py")
 EXTENSIONS          = ("*.png", "*.jpg", "*.jpeg", "*.webp", "*.PNG", "*.JPG", "*.gif", "*.GIF")
 RESCAN_INTERVAL     = 60
 
@@ -72,17 +71,6 @@ def scan_walls() -> list:
     return sorted(set(walls))
 
 
-def make_session(model: str):
-    import onnxruntime as ort
-    from rembg import new_session
-    opts = ort.SessionOptions()
-    opts.intra_op_num_threads = 2
-    opts.inter_op_num_threads = 1
-    opts.enable_cpu_mem_arena = False
-    opts.enable_mem_pattern = False
-    return new_session(model, sess_options=opts)
-
-
 def process_single(wall_path: str, model: str) -> bool:
     if not wall_path or not os.path.isfile(wall_path):
         return False
@@ -95,7 +83,6 @@ def process_single(wall_path: str, model: str) -> bool:
         return True
 
     import fcntl
-    import gc
     lock_path = "/tmp/caelestia-rembg.lock"
     with open(lock_path, "w") as lock_f:
         fcntl.flock(lock_f, fcntl.LOCK_EX)
@@ -104,34 +91,16 @@ def process_single(wall_path: str, model: str) -> bool:
 
         print(f"[depth-preload] Détourage ({model}): {os.path.basename(wall_path)}", flush=True)
 
-        if not os.path.isfile(cutout_png):
-            session = None
-            try:
-                from rembg import remove
-                session = make_session(model)
-                inp = Image.open(wall_path)
-                out = remove(inp, session=session)
-                tmp_png = cutout_png + ".tmp.png"
-                out.save(tmp_png, format="PNG")
-                os.replace(tmp_png, cutout_png)
-                print(f"[depth-preload] Cutout OK: {os.path.basename(cutout_png)}", flush=True)
-            except Exception as e:
-                print(f"[depth-preload] Erreur rembg: {e}", flush=True)
-                return False
-            finally:
-                del session
-                gc.collect()
-
-        if not os.path.isfile(cutout_json):
-            try:
-                subprocess.run(
-                    [sys.executable, ANALYSE_SCRIPT, cutout_png, cutout_json],
-                    timeout=30, check=True,
-                )
-                print(f"[depth-preload] Analyse OK: {os.path.basename(cutout_json)}", flush=True)
-            except Exception as e:
-                print(f"[depth-preload] Erreur analyse: {e}", flush=True)
-                return False
+        try:
+            subprocess.run(
+                [sys.executable, REMOVE_SCRIPT, model, wall_path, cutout_png, cutout_json],
+                timeout=300,
+                check=True,
+            )
+            print(f"[depth-preload] Cutout et analyse OK: {os.path.basename(cutout_png)}", flush=True)
+        except Exception as e:
+            print(f"[depth-preload] Erreur rembg/analyse: {e}", flush=True)
+            return False
 
     return True
 

@@ -165,9 +165,23 @@ Item {
         onExited: code => {
             if (code === 0) {
                 root.cutoutExists = true;
-                checkJsonProc.running = true;
+                checkAnalysisProc.running = true;
             } else {
                 root.cutoutExists = false;
+                mkdirProc.running = true;
+            }
+        }
+    }
+
+    Process {
+        id: checkAnalysisProc
+
+        command: ["test", "-f", root.jsonPath]
+        onExited: code => {
+            if (code === 0) {
+                root.analysisExists = true;
+                jsonFile.reload();
+            } else {
                 mkdirProc.running = true;
             }
         }
@@ -187,49 +201,20 @@ Item {
 
         command: [
             `${Paths.home}/.local/share/caelestia-rembg/bin/python3`,
-            "-c",
-            "import os, sys, fcntl; import onnxruntime as ort; from rembg import remove, new_session; from PIL import Image; os.environ.setdefault('REMBG_HOME', os.path.expanduser('~/.local/share/rembg')); lf = open('/tmp/caelestia-rembg.lock', 'w'); fcntl.flock(lf, fcntl.LOCK_EX); opts = ort.SessionOptions(); opts.intra_op_num_threads = 2; opts.inter_op_num_threads = 1; opts.enable_cpu_mem_arena = False; opts.enable_mem_pattern = False; s = new_session(sys.argv[1], sess_options=opts); out = remove(Image.open(sys.argv[2]), session=s); tmp = sys.argv[3] + '.tmp.png'; out.save(tmp, format='PNG'); os.replace(tmp, sys.argv[3])",
+            `${Quickshell.shellDir}/scripts/depth_remove.py`,
+            "--lock",
             root.aiModel,
             root.wallpaperPath,
-            root.cutoutPath
+            root.cutoutPath,
+            root.jsonPath
         ]
-        onExited: code => {
-            if (code === 0) {
-                root.cutoutExists = true;
-                analyseProc.running = true;
-            } else {
-                root.cutoutExists = false;
-                root.updatePosition();
-            }
-        }
-    }
-
-    // Step 3: Check if JSON analysis exists
-    Process {
-        id: checkJsonProc
-
-        command: ["test", "-f", root.jsonPath]
         onExited: code => {
             if (code === 0) {
                 root.cutoutExists = true;
                 root.analysisExists = true;
                 jsonFile.reload();
             } else {
-                analyseProc.running = true;
-            }
-        }
-    }
-
-    // Step 4: Run python analysis script
-    Process {
-        id: analyseProc
-
-        command: [`${Paths.home}/.local/share/caelestia-rembg/bin/python3`, `${Quickshell.shellDir}/scripts/depth_analyse.py`, root.cutoutPath, root.jsonPath]
-        onExited: code => {
-            if (code === 0) {
-                jsonFile.reload();
-            } else {
-                root.analysisExists = false;
+                root.cutoutExists = false;
                 root.updatePosition();
             }
         }
