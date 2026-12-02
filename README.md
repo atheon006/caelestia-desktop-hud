@@ -8,7 +8,7 @@ Borderless, Material You–synced desktop widgets, an iOS-style AI depth-effect 
 
 ## Features
 
-- **Material You Theme Sync** — Every widget uses Caelestia's `Colours.palette` (`m3primary`, `m3onSurface`, `m3onSurfaceVariant`, `m3tertiaryContainer`) with smooth `CAnim` transitions whenever you change wallpapers.
+- **Material You Theme Sync** — Every widget uses Caelestia's  `Colours.palette` (`m3primary`, `m3onSurface`, `m3onSurfaceVariant`, `m3tertiaryContainer`) with smooth `CAnim` transitions whenever you change wallpapers.
 - **Depth-Effect Clock (`DepthClock.qml`)**
   - Layers the wallpaper subject in front of the desktop clock using `rembg` (`birefnet-general` by default, or `u2net` / `isnet-anime` / `bria-rmbg`).
   - Smart placement algorithm (`depth_analyse.py`) positions the clock cleanly around the subject (`auto`, `random`, or `fixed`), with 5 clock styles (`ios`, `cyberpunk`, `minimal`, `kanji`, `neon`) and 5 sizes (`mini`, `compact`, `standard`, `large`, `huge`).
